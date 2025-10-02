@@ -1,0 +1,67 @@
+version: '3.8'
+
+services:
+  metar-server:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: metar-mcp-server
+    restart: unless-stopped
+
+    # Resource limits
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 256M
+        reservations:
+          cpus: '0.1'
+          memory: 128M
+
+    # Environment variables
+    environment:
+      - PYTHONUNBUFFERED=1
+      - CACHE_TTL_MINUTES=30
+
+    # Volume for persistent cache
+    volumes:
+      - metar-cache:/home/metar/.cache
+
+    # Network configuration
+    networks:
+      - metar-network
+
+    # Security options
+    security_opt:
+      - no-new-privileges:true
+
+    # Read-only root filesystem for security
+    read_only: true
+
+    # Temporary directories (needed for read-only filesystem)
+    tmpfs:
+      - /tmp
+      - /run
+
+    # Logging configuration
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+    # Health check
+    healthcheck:
+      test: ["CMD", "python", "-c", "import sys; sys.exit(0)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 5s
+
+volumes:
+  metar-cache:
+    driver: local
+
+networks:
+  metar-network:
+    driver: bridge
